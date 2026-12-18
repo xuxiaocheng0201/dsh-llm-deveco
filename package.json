@@ -35,6 +35,7 @@
 		"cordis.patch.yml",
 		"locale",
 		"proxy",
+		"tools",
 		"icon.svg",
 		"README.md",
 		"README.zh.md",
@@ -46,7 +47,7 @@
 		}
 	},
 	"engines": {
-		"node": ">=20.11.0"
+		"node": ">=22.5.0"
 	},
 	"peerDependencies": {
 		"@deepseek-ai/cordis": ">=4.0.1-rc.1 <5.0.0 || >=4.0.2 <5.0.0",
@@ -56,6 +57,8 @@
 		"@earendil-works/pi-ai": ">=0.85.0 <0.88.0 || >=1.0.0-0 <2.0.0"
 	},
 	"scripts": {
-		"test": "node --test test/"
+		"test": "node --test test/",
+		"import-deveco": "node tools/import-deveco-sessions.mjs",
+		"verify-deveco": "node tools/verify-deveco-import.mjs"
 	}
 }

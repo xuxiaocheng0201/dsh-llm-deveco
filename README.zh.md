@@ -75,6 +75,39 @@ curl http://127.0.0.1:17128/v2/chat/completions \
 - 代理来自 [`@wanghui-code/deveco-oauth`](https://www.npmjs.com/package/@wanghui-code/deveco-oauth)（MIT）；`index.js` 是 DSH 这一侧，负责托管代理并注册 provider。
 - 插件的模型描述符一律声明为纯文本、不支持 reasoning effort，与上游模型自身的能力无关；工具调用回传仍按代理的规范化逻辑透传。
 
+## 导入 DevEco 会话
+
+DevEco Code 把对话存在 `~/.local/share/deveco/deveco-stable.db`（opencode 风格的 SQLite：`session` / `message` / `part`），DSH 存的是 `~/.dsh/sessions/<workspace-key>/session-<uuid>/session.v4.jsonl.zstd` 事件日志。`tools/import-deveco-sessions.mjs` 把前者转成后者：一个 DevEco 会话对应一个 DSH 会话，一条用户消息对应一个 turn，一条 DevEco 助手消息（一次 step）对应一个 DSH step。
+
+```bash
+node tools/import-deveco-sessions.mjs --list        # 看看有哪些会话、哪些已导入
+node tools/import-deveco-sessions.mjs --dry-run     # 只打印将要写出的文件
+node tools/import-deveco-sessions.mjs               # 导入全部（默认）
+node tools/import-deveco-sessions.mjs --session ses_xxx   # 只导一个，可重复
+node tools/import-deveco-sessions.mjs --force       # 重新导入并覆盖同一个 DSH 会话
+node tools/import-deveco-sessions.mjs --force --keep-reasoning --tool-output-chars 100000   # 满保真度重写
+```
+
+几个约定：
+
+- **需要 Node ≥ 22.5**（脚本用内置的 `node:sqlite` 只读打开 DevEco 的库，不装任何依赖）；DevEco 侧的数据库不会被写。
+- **工具调用扁平化成文本。** DevEco 的 tool part 没有 DSH 的回放状态，所以每个调用渲染成 `🔧 **工具名** — 说明` 加命令/输出的代码块（`--tool-output-chars` 控制截断，默认 1200）；reasoning part 默认丢弃（没有 replayState，`--keep-reasoning` 可保留为文本块），patch part 记成一行文件清单。
+- **可反复运行。** `~/.dsh/deveco-session-import.json` 记录 DevEco 会话 id 到 DSH 会话 id 的映射：内容没变的跳过；DevEco 那边又聊了几轮，就只把新增的 turn **追加**进已有的 DSH 会话（seq 接着写，历史不动）；`--force` 才用同一个 DSH 会话 id 整份重写。所以导入后继续在 DevEco 里用同一个会话也没关系，再跑一次就能补全——但重写前要先在 DSH 里关掉那个会话，否则内存里的旧状态会和文件对不上。
+- **满保真度要显式开启。** 默认为了可读性会截断：超过 1200 字的工具输出被裁掉，reasoning 直接丢弃。想把已有会话补成完整转录，就用 `--force --keep-reasoning --tool-output-chars 100000`（设成比最长输出还大即可，效果相同）；patch 的文件清单始终只保留简短预览。
+- **标题带 `(DevEco)` 后缀**，方便和 DSH 原生会话区分。
+- 导入的会话声明的是 `deveco-code` provider 的模型名，所以接着用 DevEco Code 继续聊时上下文是连贯的。
+
+### 校验导入结果
+
+`tools/verify-deveco-import.mjs` 用 `deveco export <sessionID>`（DevEco 自带的 JSON 导出）作为独立参照，逐条检查每个助手消息的 text、reasoning、工具输出是否**逐字**出现在导入后的 DSH 日志里：
+
+```bash
+node tools/verify-deveco-import.mjs                        # 校验 manifest 里的全部会话
+node tools/verify-deveco-import.mjs --session ses_xxx      # 只校验一个
+```
+
+有任何丢失就以非零退出码结束，所以改完导入器可以直接拿它回归。
+
 ## 开发
 
 - `index.js` —— provider 注册、代理生命周期和 `Config` schema。

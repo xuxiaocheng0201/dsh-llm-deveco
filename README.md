@@ -75,6 +75,39 @@ The proxy keeps its session in `<opencode config dir>/deveco-oauth/jwt.json`, a 
 - The proxy is vendored from [`@wanghui-code/deveco-oauth`](https://www.npmjs.com/package/@wanghui-code/deveco-oauth) (MIT); `index.js` is the DSH side that hosts it and registers the provider.
 - The plugin's model descriptors declare text-only models without reasoning-effort support, whatever the upstream model offers; tool-call round-trips are passed through as the proxy normalises them.
 
+## Import DevEco sessions
+
+DevEco Code keeps transcripts in `~/.local/share/deveco/deveco-stable.db` (opencode-style SQLite: `session` / `message` / `part`), while DSH stores a session as an event log at `~/.dsh/sessions/<workspace-key>/session-<uuid>/session.v4.jsonl.zstd`. `tools/import-deveco-sessions.mjs` converts the former into the latter: one DSH session per DevEco session, one turn per user message, one step per DevEco assistant message.
+
+```bash
+node tools/import-deveco-sessions.mjs --list        # what exists, what is already imported
+node tools/import-deveco-sessions.mjs --dry-run     # print the files it would write
+node tools/import-deveco-sessions.mjs               # import everything (default)
+node tools/import-deveco-sessions.mjs --session ses_xxx   # one session, repeatable
+node tools/import-deveco-sessions.mjs --force       # re-import, overwriting the same DSH session
+node tools/import-deveco-sessions.mjs --force --keep-reasoning --tool-output-chars 100000   # full-fidelity rewrite
+```
+
+Conventions:
+
+- **Needs Node ≥ 22.5** — the script opens DevEco's database read-only through the built-in `node:sqlite`, with no dependencies, and never writes to it.
+- **Tool calls become text.** DevEco tool parts carry no DSH replay state, so each call renders as `🔧 **tool** — description` plus fenced command/output (`--tool-output-chars`, default 1200); reasoning parts are dropped by default (no replay state, `--keep-reasoning` keeps them as text), and patch parts become a one-line file list.
+- **Re-runnable.** `~/.dsh/deveco-session-import.json` maps DevEco session ids to DSH session ids: unchanged sessions are skipped, and when DevEco has talked a few more turns only those new turns are **appended** to the DSH session (sequence continues, history untouched), while `--force` rewrites the whole log under the same DSH session id. So continuing the conversation in DevEco is fine — run the script again to top it up — but close that session in DSH before a `--force` rewrite, or the app's in-memory state will disagree with the file.
+- **Full fidelity is opt-in.** The defaults keep the log readable, so long tool output is clipped at 1200 characters and reasoning is dropped. To re-import existing sessions with the complete transcript, run `--force --keep-reasoning --tool-output-chars 100000` (any limit above the longest real output behaves the same); patch file lists are always capped at a short preview.
+- **Titles end in `(DevEco)`** so they are easy to tell apart from native DSH sessions.
+- Imported messages are attributed to a model of the `deveco-code` provider, so continuing the conversation in DevEco Code keeps the context coherent.
+
+### Verify an import
+
+`tools/verify-deveco-import.mjs` uses `deveco export <sessionID>` — DevEco's own JSON export — as an independent reference and checks that every text block, reasoning block and tool output of every assistant message appears **verbatim** in the imported DSH log:
+
+```bash
+node tools/verify-deveco-import.mjs                        # every entry in the import manifest
+node tools/verify-deveco-import.mjs --session ses_xxx      # one session
+```
+
+It exits non-zero on any loss, so it doubles as a check after changing the importer.
+
 ## Development
 
 - `index.js` — provider registration, proxy lifecycle and the `Config` schema.
