@@ -9,6 +9,10 @@ The plugin does two things:
 
 Everything is local: the proxy only listens on loopback, and no traffic goes anywhere except DevEco's own API.
 
+## DSH compatibility
+
+`engines.dsh` declares the host releases this bundle supports: `>=0.1.7-rc.1 <0.5.0-0`. It is verified against **DSH `0.4.0-alpha.1`** (`@deepseek-ai/dsh-llm` / `dsh-llm-pi-ai` `0.4.0-alpha.1`, pi-ai `1.11.0`): `PiAiAdapter` still reads `profiles()`, `auth`, and `resolveApiKey(provider, profile)`, and the provider is registered through the unchanged `ctx.llm.registerAdapter()` / `ctx.llm.registerConfigurableProviders()` surface. The 0.4.0 breaking changes (agent carrier, auxiliary-model settings, `ctx.on()` options, jobs, workspaces, schedules, pi-ai's catalog data) do not reach this plugin's provider route.
+
 ## Install
 
 1. Install this folder as a DSH bundle — in DSH Desktop open *Plugins → Add plugin*, or from a terminal:

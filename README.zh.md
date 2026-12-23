@@ -9,6 +9,10 @@
 
 全程在本机：代理只监听环回地址，除了 DevEco 自己的 API 之外不向任何地方发流量。
 
+## DSH 版本兼容
+
+`engines.dsh` 声明本 bundle 支持的宿主版本：`>=0.1.7-rc.1 <0.5.0-0`。已针对 **DSH `0.4.0-alpha.1`** 验证（`@deepseek-ai/dsh-llm` / `dsh-llm-pi-ai` 均为 `0.4.0-alpha.1`，pi-ai `1.11.0`）：`PiAiAdapter` 仍然读取 `profiles()`、`auth` 与 `resolveApiKey(provider, profile)`，provider 仍然通过未变化的 `ctx.llm.registerAdapter()` / `ctx.llm.registerConfigurableProviders()` 注册。0.4.0 的破坏性变更（agent carrier、辅助模型设置、`ctx.on()` 选项、jobs、workspace、schedule、pi-ai 目录数据）都不触及本插件的 provider 路由。
+
 ## 安装
 
 1. 把这个仓库作为 DSH bundle 安装 —— 在 DSH Desktop 打开 *插件 → 添加插件*，或在终端执行：
